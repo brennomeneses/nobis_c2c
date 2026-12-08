@@ -1,74 +1,24 @@
-import React, { useEffect, useState } from 'react';
-import imagem from '../../assets/imgs/prestador.png';
-import { Link } from 'react-router-dom';
+import React from 'react';
+import { CheckCircleOutlined } from '@ant-design/icons';
+import { Tag } from 'antd';
 import baseUrl from '../../assets/schemas/baseUrl';
+import { hasUnlimitedServices, ServicePolicyResponse } from '../../../services/servicePolicy';
 
-const App: React.FC = () => {
-  const [userData, setUserData] = useState<any>(null);
-
-  useEffect(() => {
-    const authToken = localStorage.getItem('authToken');
-    const options = {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${authToken}`
-      }
-    };
-
-    fetch(baseUrl + '/users', options)
-      .then(response => response.json())
-      .then(response => setUserData(response))
-      .catch(err => console.error(err));
-  }, []);
-
-  const getPlanoAtual = () => {
-    if (!userData?.user?.subscriptionType) {
-      return 'Plano Atual: Gratuito';
-    }
-    switch (userData.user.subscriptionType) {
-      case 'basic':
-        return 'Plano Atual: Simples';
-      case 'premium':
-        return 'Plano Atual: Ilimitado';
-      case 'project':
-        return 'Associado a projeto de Parceiro Digital';
-      default:
-        return 'Plano Atual: Gratuito';
-    }
-  };
-
-  useEffect(() => {
-    if (userData) {
-      const planoAtual = getPlanoAtual();
-      localStorage.setItem('planoAtual', planoAtual);
-    }
-  }, [userData]);
-
-  return (
-    <>
-      {userData && (
-        <div className="destaque">
-          <div className="destaqueImg">
-            <img className="iconPesquisa" src={`${baseUrl}/uploads/${userData.user.avatar}`} />
-          </div>
-          <div className="destaquePrestador">
-            {userData && (
-              <>
-                <h2>{userData.user.fullName}</h2>
-                <br/>
-                <h3>{userData.user.role}</h3>
-                <Link to={"/compra-creditos"} style={{ cursor: "pointer" }}>
-                  <p style={{ fontWeight: "500", color: 'black' }}>
-                    Créditos de solicitações de serviço: {userData.tokens || 0} - {getPlanoAtual()}
-                  </p>
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
+const App: React.FC<{ userData: ServicePolicyResponse | null }> = ({ userData }) => {
+  if (!userData) return null;
+  return <div className="destaque">
+    <div className="destaqueImg">
+      <img className="iconPesquisa" alt="Foto do prestador" src={userData.user.avatar ? `${baseUrl}/uploads/${userData.user.avatar}` : undefined} />
+    </div>
+    <div className="destaquePrestador">
+      <h2>{userData.user.fullName}</h2><br />
+      <h3>{userData.user.role}</h3>
+      {hasUnlimitedServices(userData) ? <Tag icon={<CheckCircleOutlined />} style={{
+        color: '#4C3779', background: '#F0EAFF', borderColor: '#D9CDEF', borderRadius: 16,
+        padding: '4px 12px', marginTop: 8, whiteSpace: 'normal', maxWidth: '100%',
+      }}>Serviços ilimitados</Tag> : <p style={{ color: '#4C3779', fontWeight: 500 }}>Prestação de serviços</p>}
+    </div>
+  </div>;
+};
 
 export default App;

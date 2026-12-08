@@ -1,91 +1,90 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Footer from '../../../components/prestador/footer';
-import { Divider, Radio, Form, Input, Button, notification, Popover } from 'antd';
+import { Alert, Divider, Form, Input, Button, notification } from 'antd';
 import Header from '../../../components/prestador/index/header';
 import { useMediaQuery } from 'react-responsive';
 import HeaderMobile from '../../../components/prestador/index/headerMobile';
 import InputMask from 'react-input-mask';
-import baseUrl from '../../../components/assets/schemas/baseUrl';
+import { useServicePolicy } from '../../../hooks/useServicePolicy';
+import { cancelExistingSubscription, ExistingSubscription, hasExistingSubscription, loadExistingSubscription, updateSubscriptionCard } from '../../../services/servicePolicy';
 
 export default function Inicio() {
   const isMobile = useMediaQuery({ query: '(max-width: 768px)' });
+  const account = useServicePolicy();
+  const token = localStorage.getItem('authToken');
+  const hasSubscription = hasExistingSubscription(account.data);
+  const [billingForm] = Form.useForm();
+  const componentSize = 'large' as const;
+  const [showBillingForm, setShowBillingForm] = useState(false);
+  const [details, setDetails] = useState<ExistingSubscription | null>(null);
+  const [detailsError, setDetailsError] = useState('');
+  const [detailsRevision, setDetailsRevision] = useState(0);
+  const [busy, setBusy] = useState<'card' | 'cancel' | null>(null);
+  const [cancelRequested, setCancelRequested] = useState(false);
+  const inFlight = useRef(false);
 
-  type SizeType = Parameters<typeof Form>[0]['size'];
+  useEffect(() => {
+    setDetails(null);
+    setDetailsError('');
+    if (!hasSubscription) return;
+    const controller = new AbortController();
+    let active = true;
+    loadExistingSubscription(token, controller.signal).then((response) => {
+      if (active) setDetails(response);
+    }).catch(() => {
+      if (active && !controller.signal.aborted) setDetailsError('Não foi possível consultar os detalhes da assinatura.');
+    });
+    return () => { active = false; controller.abort(); };
+  }, [hasSubscription, account.data?.user.subscriptionId, token, detailsRevision]);
 
-  const [componentSize, setComponentSize] = useState<SizeType>('large');
-  const [showBillingForm, setShowBillingForm] = useState(false); // Estado para controlar a exibição do formulário de cobrança
-  const [showPlanForm, setShowPlanForm] = useState(false); // Estado para controlar a exibição do formulário de plano
-
-  const handleSubmit = (values: any) => {
-    const data = {
-      card: {
-        holdername: values.card_holdername,
-        number: values.card_number.replace(/\s/g, ''), // remover espaços do número do cartão
-        expMonth: parseInt(values.card_expMonth, 10),
-        expYear: parseInt(values.card_expYear, 10),
-        cvv: values.card_cvv,
-      },
-      billing_address: {
-        line1: values.address,
-        zipCode: values.zipCode.replace('-', ''), // remover traço do CEP
-        city: values.city,
-        state: values.state,
-        country: values.country,
-      },
-    };
-
-    const options = {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('authToken')}`,
-      },
-      body: JSON.stringify(data),
-    };
-
-    fetch(`${baseUrl}/payments/0`, options)
-      .then(response => response.text())
-      .then(responseText => {
-        if (responseText.includes('success')) {
-          notification.success({ message: 'Mudanças salvas com sucesso!' });
-        } else {
-          notification.error({ message: 'Erro ao salvar', description: responseText });
-        }
-      })
-      .catch(err => {
-        notification.error({ message: 'Erro', description: 'Erro ao processar o pedido.' });
-        console.error(err);
+  const handleSubmit = async (values: any) => {
+    if (!hasSubscription || cancelRequested || inFlight.current) return;
+    inFlight.current = true;
+    setBusy('card');
+    try {
+      await updateSubscriptionCard(token, {
+        card: {
+          holderName: values.card_holdername,
+          number: values.card_number.replace(/\D/g, ''),
+          expMonth: parseInt(values.card_expMonth, 10),
+          expYear: parseInt(values.card_expYear, 10),
+          cvv: values.card_cvv,
+        },
+        billing_address: {
+          line1: values.address, zipCode: values.zipCode.replace('-', ''),
+          city: values.city, state: values.state, country: values.country,
+        },
       });
+      billingForm.resetFields();
+      setShowBillingForm(false);
+      setDetailsRevision((value) => value + 1);
+      notification.success({ message: 'Cartão de cobrança atualizado.' });
+    } catch {
+      notification.error({ message: 'Não foi possível atualizar o cartão. Tente novamente.' });
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
   };
 
-  const handlePlanSubmit = (values: any) => {
-    const data = {
-      tier: values.tier,
-    };
-
-    const options = {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('authToken')}`,
-      },
-      body: JSON.stringify(data),
-    };
-
-    fetch(`${baseUrl}/payments/plan`, options)
-      .then(response => response.text())
-      .then(responseText => {
-        if (responseText.includes('success')) {
-          notification.success({ message: 'Plano atualizado com sucesso!' });
-        } else {
-          notification.error({ message: 'Erro ao atualizar o plano', description: responseText });
-        }
-      })
-      .catch(err => {
-        notification.error({ message: 'Erro', description: 'Erro ao processar o pedido.' });
-        console.error(err);
-      });
+  const cancel = async () => {
+    if (!hasSubscription || cancelRequested || inFlight.current) return;
+    inFlight.current = true;
+    setBusy('cancel');
+    try {
+      await cancelExistingSubscription(token);
+      setCancelRequested(true);
+      setShowBillingForm(false);
+      billingForm.resetFields();
+      account.refresh();
+    } catch {
+      notification.error({ message: 'Não foi possível cancelar a assinatura. Tente novamente.' });
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
   };
+
 
   return (
     <>
@@ -94,41 +93,24 @@ export default function Inicio() {
         <h2>Gerenciar assinatura</h2>
         <Divider />
 
-        {/* Botão para mostrar o formulário de plano */}
+        {account.loading && <p role="status">Carregando assinatura...</p>}
+        {account.error && <Alert type="error" showIcon message={account.error} action={<Button onClick={account.refresh}>Atualizar</Button>} />}
+        {!account.loading && !account.error && !hasSubscription && <Alert type="info" showIcon message="Nenhuma assinatura existente vinculada à sua conta." />}
+        {cancelRequested && <Alert type="success" showIcon message="Cancelamento solicitado" description="A atualização dos dados da assinatura pode levar alguns instantes." />}
+        {hasSubscription && <>
+          {detailsError && <Alert type="warning" showIcon message={detailsError} action={<Button onClick={() => setDetailsRevision((value) => value + 1)}>Atualizar detalhes</Button>} />}
+          {details && <div style={{ marginBottom: 20 }}>
+            <p>Status: {details.status === 'active' ? 'Ativa' : ['canceled', 'cancelled'].includes(details.status || '') ? 'Cancelada' : 'Consulte a situação da assinatura'}</p>
+            {details.lastFourDigits && <p>Cartão com final {details.lastFourDigits}</p>}
+          </div>}
+          <Button disabled={busy !== null || cancelRequested} loading={busy === 'cancel'} onClick={() => void cancel()} style={{ marginBottom: 20 }}>
+            Cancelar assinatura existente
+          </Button>
+          <br />
+
         <Button
           type="default"
-          onClick={() => setShowPlanForm(!showPlanForm)}
-          style={{ marginBottom: 20 }}
-        >
-          {showPlanForm ? 'Cancelar' : 'Atualizar Plano'}
-        </Button>
-
-        {/* Exibe o formulário de atualização de plano apenas se o usuário clicar no botão */}
-        {showPlanForm && (
-          <Form
-            layout="vertical"
-            initialValues={{ size: componentSize }}
-            size={componentSize as SizeType}
-            onFinish={handlePlanSubmit}
-          >
-            <Form.Item label="Escolha o Plano" name="tier" rules={[{ required: true, message: 'Escolha um plano!' }]}>
-              <Radio.Group>
-                <Popover content="Até 30 créditos mensais"><Radio.Button value="basic">Simples - R$ 15,00</Radio.Button></Popover>
-                <Popover content="Créditos ilimitados"><Radio.Button value="premium">Ilimitado - R$ 30,00</Radio.Button></Popover>
-              </Radio.Group>
-            </Form.Item>
-
-            <Button type="primary" htmlType="submit">
-              Atualizar Plano
-            </Button>
-          </Form>
-        )}
-
-        <br/>
-
-        {/* Botão para mostrar formulário de pagamento */}
-        <Button
-          type="default"
+          disabled={busy !== null || cancelRequested}
           onClick={() => setShowBillingForm(!showBillingForm)}
           style={{ marginBottom: 20 }}
         >
@@ -138,9 +120,10 @@ export default function Inicio() {
         {/* Exibe o formulário de cobrança apenas se o usuário clicar no botão */}
         {showBillingForm && (
           <Form
+            form={billingForm}
             layout="vertical"
             initialValues={{ size: componentSize }}
-            size={componentSize as SizeType}
+            size={componentSize}
             onFinish={handleSubmit}  // Ação de envio no form de cobrança
           >
             <h2>Dados de cobrança</h2>
@@ -150,7 +133,7 @@ export default function Inicio() {
             </Form.Item>
 
             <Form.Item label="Número do cartão" name="card_number" rules={[{ required: true, message: 'Informe o número do cartão!' }]}>
-              <InputMask mask="9999 9999 9999 9999">
+              <InputMask mask="9999 9999 9999 9999" maskChar={null}>
                 {(inputProps) => <Input id='cardNumber' {...inputProps} />}
               </InputMask>
             </Form.Item>
@@ -203,11 +186,12 @@ export default function Inicio() {
               </InputMask>
             </Form.Item>
 
-            <Button type="primary" htmlType="submit">
+            <Button type="primary" htmlType="submit" loading={busy === 'card'} disabled={busy !== null || cancelRequested}>
               Salvar mudanças
             </Button>
           </Form>
         )}
+        </>}
       </div>
       <br /><br /><br />
       <Footer />

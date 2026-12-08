@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { UserOutlined, CommentOutlined, DollarOutlined, LogoutOutlined, HistoryOutlined, QuestionCircleOutlined, PlusCircleOutlined } from '@ant-design/icons';
 import { Divider, Modal, Button, Checkbox, Input, message } from 'antd';
 import { Link } from 'react-router-dom';
@@ -6,22 +6,20 @@ import Cartao from '../configuracoes/cartao';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import baseUrl from '../../assets/schemas/baseUrl';
+import { cancelExistingSubscription } from '../../../services/servicePolicy';
 
-const App: React.FC = () => {
+const App: React.FC<{ hasSubscription: boolean; onSubscriptionChange: () => void }> = ({ hasSubscription, onSubscriptionChange }) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isProjectModalVisible, setIsProjectModalVisible] = useState(false);
   const [showEmail, setShowEmail] = useState(true);
   const [showAddress, setShowAddress] = useState(true);
-  const [planoAtual, setPlanoAtual] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelRequested, setCancelRequested] = useState(false);
+  const cancelInFlight = useRef(false);
   const [projectCode, setProjectCode] = useState('');
   const cartaoRef = useRef<HTMLDivElement>(null);
 
   const uuid = localStorage.getItem("userUuid");
-
-  useEffect(() => {
-    const storedPlano = localStorage.getItem('planoAtual');
-    setPlanoAtual(storedPlano);
-  }, []);
 
   const logout = () => {
     localStorage.clear();
@@ -96,6 +94,7 @@ const App: React.FC = () => {
   
 
   const cancelSubscription = async () => {
+    if (!hasSubscription || cancelRequested || cancelInFlight.current) return;
     const authToken = localStorage.getItem('authToken');
 
     if (!authToken) {
@@ -103,23 +102,18 @@ const App: React.FC = () => {
       return;
     }
 
+    cancelInFlight.current = true;
+    setCancelling(true);
     try {
-      const response = await fetch(`${baseUrl}/payments/0`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${authToken}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        message.success("Assinatura cancelada com sucesso.");
-      } else {
-        message.error("Falha ao cancelar a assinatura.");
-      }
+      await cancelExistingSubscription(authToken);
+      setCancelRequested(true);
+      message.success('Cancelamento solicitado com sucesso.');
+      onSubscriptionChange();
     } catch (error) {
-      console.error("Erro ao cancelar assinatura:", error);
       message.error("Erro ao cancelar assinatura.");
+    } finally {
+      cancelInFlight.current = false;
+      setCancelling(false);
     }
   };
 
@@ -178,15 +172,7 @@ const App: React.FC = () => {
         <br /><br />
         <Divider />
         <br />
-        {planoAtual === 'Gratuito' ? (
-          <>
-            <Link to={"/compra-creditos"} style={{ color: "black" }}>
-              <DollarOutlined /> Comprar pacotes de serviço
-            </Link>
-            <br /><br />
-            <Divider />
-          </>
-        ) : (
+        {hasSubscription && (
           <>
             <Link to={"/gerenciar-assinatura"} style={{ color: "black" }}>
               <DollarOutlined /> Gerenciar minha assinatura
@@ -222,10 +208,12 @@ const App: React.FC = () => {
         <Divider />
         <br /><br />
         
-        {planoAtual !== 'Gratuito' && (
+        {hasSubscription && (
           <>
             <center>
-              <Button onClick={cancelSubscription}>Cancelar Plano de Assinatura de Créditos de Serviço</Button>
+              <Button loading={cancelling} disabled={cancelling || cancelRequested} onClick={cancelSubscription}>
+                {cancelRequested ? 'Cancelamento solicitado' : 'Cancelar assinatura existente'}
+              </Button>
             </center>
             <br />
           </>

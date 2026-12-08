@@ -29,6 +29,7 @@ let browser, origin;
 async function fixture(options = {}) {
   const actor = options.role === 'provider' ? provider : client;
   const state = { status: options.status === undefined ? 'pending' : options.status,
+    subscriptionId: ['basic', 'premium', 'project'].includes(options.accountType) ? 'fixture-existing' : null, cancelAttempts: 0,
     requests: [], sends: [], joins: [], sockets: new Set(), creationCount: 0, createdKeys: [], errors: [], history: [] };
   state.history = [{ id: 1, content: 'Histórico preservado', filename: options.attachment ? 'old.pdf' : null,
     sender: { uuid: actor.id === 1 ? provider.uuid : client.uuid, full_name: actor.id === 1 ? provider.fullName : client.fullName },
@@ -38,6 +39,7 @@ async function fixture(options = {}) {
     localStorage.setItem('authToken', 'local-test-token');
     localStorage.setItem('userUuid', actor.uuid);
     localStorage.setItem('isClient', mode);
+    localStorage.setItem('planoAtual', 'Gratuito');
   }, { actor, mode: options.providerView || actor.id === 2 ? '0' : '1' });
   const getRoom = () => ({ id: 10, uuid: roomUuid, user: options.reverse ? [provider, client] : [client, provider],
     service: state.status === null ? null : { uuid: serviceUuid, status: state.status, userId: provider.id, clientId: client.id, ratingQuality: 0 },
@@ -69,7 +71,18 @@ async function fixture(options = {}) {
     }
     if (url.pathname.startsWith('/users/profile/')) return json([{ ...provider, clientRatings: [], payments: [{ type: 'Pix' }], budget: '0', distance: '1', projects: [], portifolios: [], about: 'Prestador de teste', role: 'Serviços', birthdate: '1990-01-01', birthContry: 'Brasil' }]);
     if (url.pathname === '/services') return json([{ uuid: serviceUuid, status: state.status, room: { uuid: roomUuid }, client: { ...client, clientRatings: [] } }]);
-    if (url.pathname === '/users') return json({ user: { ...actor, isClient: actor.id === 1, projects: [], payments: [] }, tokens: 3 });
+    if (url.pathname === '/users') return json({ user: { ...actor, role: 'Fixture', isClient: actor.id === 1, projects: [], payments: [],
+      subscriptionId: state.subscriptionId, subscriptionType: state.subscriptionId ? options.accountType : null },
+      tokens: options.apiVersion === 'new' ? null : 3, ...(options.apiVersion === 'new' ? { servicesUnlimited: true } : {}) }, options.accountError ? 503 : 200);
+    if (url.pathname === '/payments' && request.method() === 'GET') return json({ status: 'active', card: { last_four_digits: '0000', brand: 'Fixture' } }, options.detailsError ? 503 : 200);
+    if (url.pathname === '/payments/0' && request.method() === 'DELETE') {
+      state.cancelAttempts++;
+      if (options.cancelFailures && state.cancelAttempts <= options.cancelFailures) return json({}, 503);
+      if (!options.delayedWebhook) state.subscriptionId = null;
+      return json({ status: 'canceled' });
+    }
+    if (url.pathname === '/payments/0' && request.method() === 'PUT') return route.fulfill({ status: options.cardFailure ? 503 : 200, contentType: 'text/plain', body: 'ok' });
+    if (url.pathname.startsWith('/payments')) return json({}, 503);
     return json([]);
   });
   await context.routeWebSocket('**/*', (wire) => {
@@ -171,7 +184,7 @@ async function main() {
     await scenario(`credits-406-${status}`, { role: 'provider', noCredits: true }, async (env) => {
       await env.open();
       await env.page.getByRole('button', { name: status === 'active' ? 'Aceitar serviço' : 'Recusar serviço', exact: true }).click();
-      await env.page.getByText('Você está sem créditos para alterar esta solicitação. Confira seu plano.', { exact: true }).waitFor();
+      await env.page.getByText('Não foi possível alterar esta solicitação. Atualize a página e tente novamente.', { exact: true }).waitFor();
       assert.equal(env.state.status, 'pending');
     });
   }
@@ -312,6 +325,110 @@ async function main() {
       await env.screenshot(`mobile-${role}`);
     });
   }
+  const noSales = async (env) => {
+    assert.equal(await env.page.getByRole('link', { name: /Comprar pacotes|Comprar créditos|Contratar plano/ }).count(), 0);
+    assert.equal(await env.page.getByRole('button', { name: /Atualizar Plano|Contratar|Comprar|Upgrade/ }).count(), 0);
+    assert.equal(env.state.requests.some((r) => r.path === '/payments' && r.method === 'POST'), false);
+    assert.equal(env.state.requests.some((r) => r.path === '/payments/plan'), false);
+    assert.equal(await env.page.getByText(/Créditos de solicitações de serviço/).count(), 0);
+  };
+  for (const apiVersion of ['old', 'new']) {
+    for (const accountType of ['free', 'basic', 'premium', 'cancelled']) {
+      await scenario(`policy-settings-${apiVersion}-${accountType}`, { role: 'provider', apiVersion, accountType }, async (env) => {
+        await env.open('/configuracoes');
+        await env.page.locator('.destaquePrestador h2').waitFor();
+        assert.equal(await env.page.getByText('Serviços ilimitados', { exact: true }).count(), apiVersion === 'new' ? 1 : 0);
+        const subscribed = ['basic', 'premium'].includes(accountType);
+        assert.equal(await env.page.getByRole('link', { name: /Gerenciar minha assinatura$/ }).count(), subscribed ? 1 : 0);
+        assert.equal(await env.page.getByRole('button', { name: 'Cancelar assinatura existente', exact: true }).count(), subscribed ? 1 : 0);
+        await noSales(env);
+      });
+    }
+    await scenario(`policy-direct-purchase-${apiVersion}`, { role: 'provider', apiVersion }, async (env) => {
+      await env.open('/compra-creditos');
+      await env.page.getByRole('button', { name: 'Voltar às configurações', exact: true }).waitFor();
+      if (apiVersion === 'new') await env.page.getByText('Serviços ilimitados', { exact: true }).waitFor();
+      assert.equal(await env.page.locator('form').count(), 0);
+      assert.equal(await env.page.locator('input').count(), 0);
+      await noSales(env);
+    });
+    for (const accountType of ['free', 'cancelled']) {
+      await scenario(`policy-direct-management-${apiVersion}-${accountType}`, { role: 'provider', apiVersion, accountType }, async (env) => {
+        await env.open('/gerenciar-assinatura');
+        await env.page.getByText('Nenhuma assinatura existente vinculada à sua conta.', { exact: true }).waitFor();
+        assert.equal(await env.page.getByRole('button', { name: 'Mudar cartão de cobrança', exact: true }).count(), 0);
+        assert.equal(env.state.requests.some((r) => r.path.startsWith('/payments')), false);
+        await noSales(env);
+      });
+    }
+    for (const accountType of ['basic', 'premium']) {
+      await scenario(`policy-cancel-${apiVersion}-${accountType}`, { role: 'provider', apiVersion, accountType }, async (env) => {
+        await env.open('/gerenciar-assinatura');
+        await env.page.getByText('Cartão com final 0000', { exact: true }).waitFor();
+        await env.page.getByRole('button', { name: 'Cancelar assinatura existente', exact: true }).click();
+        await env.page.getByText('Cancelamento solicitado', { exact: true }).waitFor();
+        assert.equal(env.state.requests.filter((r) => r.method === 'DELETE' && r.path === '/payments/0').length, 1);
+        await noSales(env);
+      });
+    }
+    await scenario(`policy-update-existing-card-${apiVersion}`, { role: 'provider', apiVersion, accountType: 'basic' }, async (env) => {
+      await env.open('/gerenciar-assinatura');
+      await env.page.getByRole('button', { name: 'Mudar cartão de cobrança', exact: true }).click();
+      for (const [label, value] of [
+        ['Nome impresso no cartão', 'Fixture'], ['Número do cartão', '0000000000000000'],
+        ['Mês de validade', '01'], ['Ano de validade', '2030'], ['CVV', '000'],
+        ['Endereço', 'Fixture'], ['CEP', '00000000'], ['Cidade', 'Fixture'], ['Estado', 'XX'], ['País', 'XX'],
+      ]) await env.page.getByLabel(label, { exact: true }).fill(value);
+      await env.page.getByRole('button', { name: 'Salvar mudanças', exact: true }).click();
+      await env.page.getByText('Cartão de cobrança atualizado.', { exact: true }).waitFor();
+      const update = env.state.requests.find((r) => r.path === '/payments/0' && r.method === 'PUT');
+      assert.equal(JSON.parse(update.body).card.holderName, 'Fixture');
+      assert.equal(JSON.parse(update.body).card.number, '0000000000000000');
+      await noSales(env);
+    });
+  }
+  await scenario('policy-account-error-does-not-enable-financial-actions', { role: 'provider', apiVersion: 'new', accountType: 'premium', accountError: true }, async (env) => {
+    await env.open('/gerenciar-assinatura');
+    await env.page.getByText('Não foi possível consultar sua conta. Atualize a página ou entre novamente.', { exact: true }).waitFor();
+    assert.equal(env.state.requests.some((r) => r.path.startsWith('/payments')), false);
+    await noSales(env);
+  });
+  await scenario('policy-cancellation-can-be-retried-after-failure', { role: 'provider', apiVersion: 'new', accountType: 'premium', cancelFailures: 1 }, async (env) => {
+    await env.open('/gerenciar-assinatura');
+    const cancel = env.page.getByRole('button', { name: 'Cancelar assinatura existente', exact: true });
+    await cancel.click();
+    await env.page.getByText('Não foi possível cancelar a assinatura. Tente novamente.', { exact: true }).waitFor();
+    assert.equal(env.state.cancelAttempts, 1);
+    await cancel.click();
+    await env.page.getByText('Cancelamento solicitado', { exact: true }).waitFor();
+    assert.equal(env.state.cancelAttempts, 2);
+    await noSales(env);
+  });
+  await scenario('policy-pending-webhook-does-not-repeat-cancellation', { role: 'provider', apiVersion: 'new', accountType: 'basic', delayedWebhook: true }, async (env) => {
+    await env.open('/gerenciar-assinatura');
+    const cancel = env.page.getByRole('button', { name: 'Cancelar assinatura existente', exact: true });
+    await cancel.click();
+    await env.page.getByText('Cancelamento solicitado', { exact: true }).waitFor();
+    await env.page.getByText('Cartão com final 0000', { exact: true }).waitFor();
+    assert.equal(await cancel.isDisabled(), true);
+    assert.equal(env.state.cancelAttempts, 1);
+    await noSales(env);
+  });
+  await scenario('policy-settings-cancellation-remains-available', { role: 'provider', apiVersion: 'old', accountType: 'premium' }, async (env) => {
+    await env.open('/configuracoes');
+    await env.page.getByRole('button', { name: 'Cancelar assinatura existente', exact: true }).click();
+    await env.page.getByText('Cancelamento solicitado com sucesso.', { exact: true }).waitFor();
+    assert.equal(env.state.cancelAttempts, 1);
+    await noSales(env);
+  });
+  await scenario('policy-mobile-settings', { role: 'provider', apiVersion: 'new', accountType: 'basic', mobile: true }, async (env) => {
+    await env.open('/configuracoes');
+    await env.page.getByText('Serviços ilimitados', { exact: true }).waitFor();
+    assert.equal(await env.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+    await env.screenshot('policy-mobile-settings');
+    await noSales(env);
+  });
+
   await scenario('desktop-provider-layout', { role: 'provider' }, async (env) => {
     await env.open();
     await env.page.getByRole('button', { name: 'Aceitar serviço', exact: true }).waitFor();

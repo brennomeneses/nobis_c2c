@@ -98,7 +98,7 @@ async function requestJson(path: string, token: string | null, options: RequestI
         401: 'Sua sessão expirou. Entre novamente.',
         403: 'Você não tem permissão para esta ação.',
         404: 'Conversa ou serviço não encontrado.',
-        406: 'Você está sem créditos para alterar esta solicitação. Confira seu plano.',
+        406: 'Não foi possível alterar esta solicitação. Atualize a página e tente novamente.',
         409: 'A solicitação mudou ou esta ação não está disponível. Atualize e tente novamente.',
       };
       throw new ChatHttpError(response.status, messages[response.status] || 'Não foi possível concluir a solicitação. Tente novamente.');
