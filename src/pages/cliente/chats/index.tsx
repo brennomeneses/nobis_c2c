@@ -1,88 +1,43 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Chat from '../../../components/cliente/chats/chat';
 import Footer from '../../../components/cliente/footer';
 import { useMediaQuery } from 'react-responsive';
-import Header from '../../../components/cliente/index/header'
-import HeaderMobile from '../../../components/cliente/index/headerCel'
-import { Divider } from 'antd';
+import Header from '../../../components/cliente/index/header';
+import HeaderMobile from '../../../components/cliente/index/headerCel';
+import { Alert, Divider } from 'antd';
 import baseUrl from '../../../components/assets/schemas/baseUrl';
+import { useServiceRooms } from '../../../hooks/useServiceChat';
+import { displayName, normalizeMessages, otherParticipant, roomDate } from '../../../chat/serviceChat';
 
 export default function Inicio() {
-  const authToken = localStorage.getItem('authToken');
+  const { rooms, error } = useServiceRooms();
   const userUuid = localStorage.getItem('userUuid');
-  const [salas, setSalas] = useState([]);
-  const [error, setError] = useState(null);
-
   const isMobile = useMediaQuery({ query: '(max-width: 768px)' });
-
-  useEffect(() => {
-    const options = {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${authToken}`
-      }
-    };
-
-    fetch(baseUrl + '/services/rooms/all', options)
-      .then(response => response.json())
-      .then(data => {
-        if (Array.isArray(data)) {
-          console.log(data);
-          setSalas(data);
-        } else {
-          console.error('Unexpected data format:', data);
-          setError('Unexpected data format received from API');
-        }
-      })
-      .catch(err => {
-        console.error(err);
-        setError('Failed to fetch data');
-      });
-  }, [authToken]);
-
-  const filteredSalas = salas.filter(sala => sala.user[0]?.uuid !== userUuid);
-
-  return (
-    <>
-      {isMobile ? <HeaderMobile /> : <Header />}
-      <div className='container'>
-        <h2>Serviços em andamento</h2>
-        <Divider />
-        {error && <p>{error}</p>}
-        {Array.isArray(filteredSalas) && filteredSalas
-          .filter(s => s.service.status === 'active')
-          .map(sala => (
-          <Chat
-            key={sala.uuid}
-            nome={sala.user[0]?.fullName}
-            foto={`${baseUrl}/uploads/${sala.user[0]?.avatar}`} 
-            msg={sala.messages && sala.messages.length > 0 ? sala.messages[0].content : ''}
-            uuid={sala.uuid}
-            date={new Date(sala.updatedAt).toLocaleDateString()}
-            status={sala.service.status}
-          />
-        ))}
-        <br /><br /><br />
-        <h2>Serviços concluídos</h2>
-        <Divider />
-        {error && <p>{error}</p>}
-        {Array.isArray(filteredSalas) && filteredSalas
-          .filter(s => s.service.status === 'completed')
-          .map(sala => (
-          <Chat
-            key={sala.uuid}
-            nome={sala.user[0]?.fullName}
-            foto={`${baseUrl}/uploads/${sala.user[0]?.avatar}`} 
-            msg={sala.messages && sala.messages.length > 0 ? sala.messages[0].content : ''}
-            uuid={sala.uuid}
-            date={new Date(sala.updatedAt).toLocaleDateString()}
-            rating={sala.service.ratingQuality}
-            serviceUUID={sala.service.uuid}
-          />
-        ))}
-      </div>
-      <br /><br /><br /><br />
-      <Footer />
-    </>
-  );
+  const groups = [
+    { title: 'Aguardando aceitação', statuses: ['pending'] },
+    { title: 'Serviços em andamento', statuses: ['active'] },
+    { title: 'Serviços concluídos', statuses: ['completed'] },
+    { title: 'Histórico de outras conversas', statuses: [] },
+  ];
+  return <>
+    {isMobile ? <HeaderMobile /> : <Header />}
+    <div className="container">
+      {error && <Alert type="error" showIcon message={error} />}
+      {groups.map((group) => {
+        const conversations = rooms.filter((room) => otherParticipant(room, userUuid) &&
+          (group.statuses.length ? group.statuses.includes(room.service?.status || '') : !['pending', 'active', 'completed'].includes(room.service?.status || '')));
+        if (!conversations.length && group.statuses.length === 0) return null;
+        return <section key={group.title} style={{ marginBottom: 40 }}>
+          <h2>{group.title}</h2><Divider />
+          {conversations.map((room) => {
+            const other = otherParticipant(room, userUuid)!;
+            return <Chat key={room.uuid} nome={displayName(other)} foto={other.avatar ? `${baseUrl}/uploads/${other.avatar}` : ''}
+              msg={normalizeMessages(room.messages)[0]?.content || ''} uuid={room.uuid} date={roomDate(room)}
+              status={room.service?.status} rating={room.service?.ratingQuality} serviceUUID={room.service?.uuid} />;
+          })}
+        </section>;
+      })}
+    </div>
+    <Footer />
+  </>;
 }

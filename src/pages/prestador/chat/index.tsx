@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { useParams } from 'react-router-dom';
+import { Alert, Button } from 'antd';
 import Header from '../../../components/prestador/chat/header';
 import Aviso from '../../../components/prestador/chat/aviso';
-import Finalizar from '../../../components/prestador/chat/finalizar';
 import Enviar from '../../../components/cliente/chat/enviarMsg';
-import Sugestoes from '../../../components/prestador/chat/sugestoes'
 import Footer from '../../../components/prestador/footer';
-import { socket } from '../../../socket';
-import { DownloadOutlined } from '@ant-design/icons';
-import { Button, Image } from 'antd';
+import ChatAttachment from '../../../components/chat/attachment';
+import { useServiceChat } from '../../../hooks/useServiceChat';
+import { displayName, statusLabel } from '../../../chat/serviceChat';
 import baseUrl from '../../../components/assets/schemas/baseUrl';
+import Finalizar from '../../../components/prestador/chat/finalizar';
+import Sugestoes from '../../../components/prestador/chat/sugestoes';
 
 const Container = styled.div`
   display: flex;
@@ -38,18 +40,19 @@ const ChatContainer = styled.div`
   }
 `;
 
-const MessageContainer = styled.div`
+const MessageContainer = styled.div<{ $isSender: boolean }>`
   display: flex;
   flex-direction: column;
-  align-items: ${props => props.isSender ? 'flex-end' : 'flex-start'};
+  align-items: ${props => props.$isSender ? 'flex-end' : 'flex-start'};
   margin-bottom: 10px;
 `;
 
-const MessageBox = styled.div`
-  background-color: ${props => props.isSender ? '#F0EAFF' : '#f1f0f0'};
+const MessageBox = styled.div<{ $isSender: boolean }>`
+  background-color: ${props => props.$isSender ? '#F0EAFF' : '#f1f0f0'};
   padding: 10px;
   border-radius: 10px;
   max-width: 60%;
+  @media (max-width: 768px) { max-width: 90%; }
   word-wrap: break-word;
 `;
 
@@ -58,6 +61,8 @@ const SenderName = styled.b`
 `;
 
 const EnviarContainer = styled.div`
+  width: 100%;
+  box-sizing: border-box;
   flex-shrink: 0;
   background-color: #fff;
   padding: 0 0 50px 0;
@@ -72,143 +77,56 @@ const EnviarContainer = styled.div`
 `;
 
 export default function Inicio() {
-  const authToken = localStorage.getItem('authToken');
-  const [msg, setMessages] = useState([]);
-  const [serviceUUID, setserviceUUID] = useState([]);
+  const { uuid = '' } = useParams();
+  const chat = useServiceChat(uuid);
   const [finalizarVisible, setFinalizarVisible] = useState(false);
-  const [userData, setUserData] = useState(null);
-  const [inputValue, setInputValue] = useState("");
+  const [inputValue, setInputValue] = useState('');
+  useEffect(() => { setInputValue(''); }, [uuid]);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat.messages]);
+  useEffect(() => { if (chat.status !== 'active') setFinalizarVisible(false); }, [chat.status]);
+  const fecharChat = () => { if (chat.canManage && chat.status === 'active') setFinalizarVisible(true); };
+  const preencherInfo = () => {
+    if (chat.canManage && chat.status === 'active' && chat.room?.service) window.location.href = `/servico-finalizado/${chat.room.service.uuid}`;
+  };
 
-  const url = window.location.href;
-  const uuid = url.split('/chat/')[1];
-
-  const messagesEndRef = useRef<null | HTMLDivElement>(null)
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }
-
-  useEffect(() => {
-    scrollToBottom()
-  }, [msg]);
-
-  function handleResponse(response) {
-    setMessages(response);
-  }
-
-  useEffect(() => {
-    const options = {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${authToken}`
-      }
-    };
-
-    fetch(`${baseUrl}/services/room/${uuid}/status`, options)
-      .then(response => response.json())
-      .then(data => {
-        setserviceUUID(data.service.uuid);
-        console.log(data);
-        const userData = {
-          fullName: data.user[1]?.fullName,
-          avatar: data.user[1]?.avatar,
-          status: data.service.status,
-          uuid: data.user[1]?.uuid,
-          prestadorName: data.user[0]?.fullName
-        };
-        setUserData(userData);
-      })
-      .catch(err => console.error(err));
-
-    // Emite o evento de chat do usuário
-    socket.emit('user:chat', {
-      userUuid: localStorage.getItem('userUuid'),
-      messageRoomUuid: uuid,
-    }, (response) => {
-      handleResponse(response);
-    });
-
-    // Listener para erros de conexão
-    socket.on('connect_error', (err) => {
-      console.log(err.message);
-    });
-
-    // Listener para novas mensagens
-    socket.on('message', (response) => {
-      setMessages(prevMessages => [...prevMessages, response]);
-    });
-
-    scrollToBottom()
-
-    return () => {
-      socket.off('connect_error');
-      socket.off('message');
-    };
-  }, [authToken, uuid]);
-
-  const userUuid = localStorage.getItem('userUuid');
-
-  function fecharChat() {
-    setFinalizarVisible(true);
-  }
-
-  function cancelar() {
-    setFinalizarVisible(false);
-  }
-
-  function preencherInfo() {
-    window.location.href = `/servico-finalizado/${serviceUUID}`;
-  }
-
-  const UploadContainer = ({ message }: { message: any }) => {
-    const { filename } = message;
-    const regex = /^.*\.(jpg|jpeg|png|gif|bmp|tiff|tif|webp)$/i
-    if (regex.test(filename))
-      return (<Image style={{
-        maxWidth: 300
-      }} src={`${baseUrl}/uploads/${filename}`} />)
-    else
-      return (<a
-        href={`${baseUrl}/uploads/${filename}`}
-        download
-      >
-        <Button type="dashed" icon={<DownloadOutlined />}>
-          {filename}
-        </Button>
-      </a>)
-  }
-
-  return (<>
-    <Container className='containerChat'>
-      {userData && (
-        <FixedHeader onClick={fecharChat} nome={userData.fullName} foto={`${baseUrl}/uploads/${userData.avatar}`} status={userData.status} uuid={userData.uuid} loggedUserName={userData.prestadorName} />
-      )}
-      {!finalizarVisible ? (
-        <>
-          <ChatContainer>
-            <Aviso />
-            {msg && msg.map((message, index) => (
-              <MessageContainer key={index} isSender={message.sender.uuid === userUuid}>
-                <MessageBox isSender={message.sender.uuid === userUuid}>
-                  <SenderName>{message.sender.full_name}</SenderName>
-                  <p>{message.filename ? <UploadContainer message={message} /> : (<></>)}</p>
-                  <p>{message.content}</p>
-                </MessageBox>
-              </MessageContainer>
-            ))}
-            <div ref={messagesEndRef} />
-          </ChatContainer>
-          {userData && userData.status !== "completed" && <Sugestoes onSuggestionClick={setInputValue} />}
-          <EnviarContainer>
-            {userData && <Enviar inputValue={inputValue} setInputValue={setInputValue} status={userData.status} />}
-          </EnviarContainer>
-        </>
-      ) : (
-        <Finalizar cancelar={cancelar} confirmar={preencherInfo} />
-      )}
-      
+  return <>
+    <Container className="containerChat">
+      {chat.room && <FixedHeader onClick={fecharChat} nome={displayName(chat.otherUser)}
+        foto={chat.otherUser?.avatar ? `${baseUrl}/uploads/${chat.otherUser.avatar}` : ''}
+        status={chat.canManage ? chat.status || '' : ''} uuid={chat.otherUser?.uuid || ''} loggedUserName={chat.ownName} />}
+      {chat.loading && <p role="status">Carregando conversa...</p>}
+      {chat.error && <Alert type="error" showIcon message={chat.error} action={<Button onClick={() => void chat.refresh()}>Atualizar</Button>} />}
+      {chat.socketError && <Alert type="warning" showIcon message={chat.socketError} />}
+      {chat.actionError && <Alert type="error" showIcon message={chat.actionError} />}
+      {chat.room && chat.status !== 'active' && <Alert type={chat.status === 'pending' ? 'info' : 'warning'} showIcon
+        message={statusLabel(chat.status)} style={{ margin: 8 }}
+        description={chat.status === 'pending' ? 'Você pode conversar com o cliente antes de aceitar ou recusar o serviço.' : 'O histórico está disponível para consulta.'} />}
+      {chat.status === 'pending' && chat.canManage && <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12, padding: 8 }}>
+        <button className="btnConfirmar" disabled={chat.changingStatus} onClick={() => void chat.changeStatus('active')}>
+          {chat.changingStatus ? 'Aguarde...' : 'Aceitar serviço'}
+        </button>
+        <button className="btnCancelar" disabled={chat.changingStatus} onClick={() => void chat.changeStatus('cancelled')}>Recusar serviço</button>
+      </div>}
+      {!finalizarVisible ? <>
+        <ChatContainer>
+          <Aviso />
+          {chat.messages.map((item) => <MessageContainer key={item.id} $isSender={item.sender?.uuid === chat.userUuid}>
+            <MessageBox $isSender={item.sender?.uuid === chat.userUuid}>
+              <SenderName>{displayName(item.sender)}</SenderName>
+              {item.filename && <p><ChatAttachment message={item} status={chat.status} /></p>}
+              <p>{item.content}</p>
+            </MessageBox>
+          </MessageContainer>)}
+          <div ref={messagesEndRef} />
+        </ChatContainer>
+        {chat.writable && <Sugestoes onSuggestionClick={setInputValue} />}
+        <EnviarContainer>
+          {chat.room && <Enviar key={uuid} roomUuid={chat.room.uuid} status={chat.status} disabled={!chat.writable} inputValue={inputValue}
+            setInputValue={setInputValue} onPersisted={chat.onPersisted} />}
+        </EnviarContainer>
+      </> : <Finalizar cancelar={() => setFinalizarVisible(false)} confirmar={preencherInfo} />}
     </Container>
     <FixedFooter />
-  </>
-  );
+  </>;
 }

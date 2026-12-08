@@ -2,7 +2,7 @@ import React from 'react';
 import imagem from '../../assets/imgs/chatImgFinish.png';
 import { Divider } from 'antd';
 
-const App: React.FC = ({ confirmar, cancelar }) => (
+const App: React.FC<{ confirmar: () => void; cancelar: () => void }> = ({ confirmar, cancelar }) => (
   <>
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
       <img src={imagem} />

@@ -1,42 +1,25 @@
 import React from 'react';
-import { Divider } from 'antd';
+import { Divider, Tag } from 'antd';
 import { Link } from 'react-router-dom';
+import { statusLabel } from '../../../chat/serviceChat';
 
-interface AppProps {
-  nome: string;
-  foto: string;
-  msg: string;
-  uuid: string;
-  date: string;
-}
-
-// Função para pegar o primeiro e último nome
+interface AppProps { nome: string; foto: string; msg: string; uuid: string; date: string; status?: string | null }
 const formatName = (nome: string) => {
-  const nameParts = nome.split(' ');
-  if (nameParts.length > 1) {
-    return `${nameParts[0]} ${nameParts[nameParts.length - 1]}`; // Primeiro e último nome
-  }
-  return nome; // Se só tiver um nome, retorna ele mesmo
+  const parts = nome.split(' ');
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1]}` : nome;
 };
-
-const App: React.FC<AppProps> = ({ nome, foto, msg, uuid, date }) => (
+const App: React.FC<AppProps> = ({ nome, foto, msg, uuid, date, status }) => (
   <Link to={`/chat/${uuid}`} className="linkContainer">
     <div className="chatCard">
       <div className="chatCardContent">
-        <div className="chatCardImg">
-          <img src={foto} className="iconPesquisa" alt="Foto do prestador" />
-        </div>
-        <div className="chatCardPrestador">
-          <h2>{formatName(nome)}</h2> {/* Exibe apenas o primeiro e último nome */}
-          <h3>{msg}</h3>
-        </div>
+        <div className="chatCardImg"><img src={foto || undefined} className="iconPesquisa" alt="Foto do cliente" /></div>
+        <div className="chatCardPrestador"><h2>{formatName(nome)}</h2><h3>{msg}</h3></div>
       </div>
       <div className="chatCardStatus">
-        <p className="statusText">Última mensagem enviada: {date}</p>
+        <Tag color={status === 'pending' ? 'purple' : undefined}>{statusLabel(status)}</Tag>
+        <p className="statusText">{date ? `Última mensagem enviada: ${date}` : 'Conversa iniciada'}</p>
       </div>
-    </div>
-    <Divider />
+    </div><Divider />
   </Link>
 );
-
 export default App;

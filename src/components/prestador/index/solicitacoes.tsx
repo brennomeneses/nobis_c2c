@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
-import { Card, Modal, message } from 'antd';
+import React, { useState, useRef } from 'react';
+import { Button, Card, Modal, message } from 'antd';
 import { StarFilled } from '@ant-design/icons';
-import baseUrl from '../../assets/schemas/baseUrl';
+import { changeServiceStatus, isUuid } from '../../../chat/serviceChat';
 
 const App: React.FC<{ foto: string, nome: string, nota: number, serviceUUID: string, chatroomUUID: string }> = ({ foto, nome, nota, serviceUUID, chatroomUUID }) => {
   const authToken = localStorage.getItem('authToken');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const inFlight = useRef(false);
 
   const showModal = () => {
     setIsModalOpen(true);
@@ -19,41 +22,24 @@ const App: React.FC<{ foto: string, nome: string, nota: number, serviceUUID: str
     setIsModalOpen(false);
   };
 
-  const handleServiceAction = (status: string) => {
-    const options = {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${authToken}`
-      },
-      body: JSON.stringify({ status })
-    };
-
-    fetch(`${baseUrl}/services/${serviceUUID}/status`, options)
-      .then(response => {
-        if (response.ok) {
-          setIsModalOpen(false);
-          if (status === 'active') {
-            window.location.href = `/chat/${chatroomUUID}`;
-          } else {
-            setIsModalOpen(false);
-          }
-        } else if (response.status === 406) {
-          return response.text().then(data => {
-            message.error(`Ops! Você está sem créditos! Para aceitar esta e outras solicitações, basta assinar um de nossos planos.`);
-          });
-        } else {
-          return response.text().then(data => {
-            throw new Error(data || 'Falha ao atualizar o status');
-          });
-        }
-      })
-      .catch(err => {
-        console.error(err);
-        message.error('Ocorreu um erro inesperado. Tente novamente mais tarde.');
-      });
+  const handleServiceAction = async (status: 'active' | 'cancelled') => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setChanging(true);
+    try {
+      await changeServiceStatus(serviceUUID, status, authToken);
+      setIsModalOpen(false);
+      if (status === 'active' && isUuid(chatroomUUID)) window.location.href = `/chat/${chatroomUUID}`;
+      else setRefused(true);
+    } catch (error) {
+      message.error((error as Error).message);
+    } finally {
+      inFlight.current = false;
+      setChanging(false);
+    }
   };
 
+  if (refused) return null;
   return (
     <>
       <Card bordered={true} onClick={showModal} style={{ cursor: "pointer" }}>
@@ -81,9 +67,12 @@ const App: React.FC<{ foto: string, nome: string, nota: number, serviceUUID: str
 
           <br />
 
-          <button className="btnConfirmar" onClick={() => handleServiceAction('active')}>Aceitar</button>
+          <Button block disabled={changing || !isUuid(chatroomUUID)} onClick={() => {
+            window.location.href = `/chat/${chatroomUUID}`;
+          }} style={{ color: '#4C3779', marginBottom: 16 }}>Conversar com o cliente</Button>
+          <button disabled={changing} className="btnConfirmar" onClick={() => handleServiceAction('active')}>{changing ? 'Aguarde...' : 'Aceitar'}</button>
           <br /><br />
-          <button className="btnCancelar" onClick={() => handleServiceAction('cancelled')}>Rejeitar</button>
+          <button disabled={changing} className="btnCancelar" onClick={() => handleServiceAction('cancelled')}>Rejeitar</button>
 
           <br />
         </center>

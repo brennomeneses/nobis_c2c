@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useMediaQuery } from 'react-responsive';
-import { Modal, Button } from 'antd'; // Importando o Modal e Button do Ant Design
+import { Alert, Modal, Button } from 'antd';
+import { requestIntent, finishRequestIntent, requestService } from '../../../chat/serviceChat';
 import Header from '../../../components/cliente/index/header';
 import HeaderMobile from '../../../components/cliente/index/headerCel';
 import Dados from '../../../components/cliente/perfil-prestador/dados-pessoais';
@@ -16,12 +17,15 @@ export default function Inicio() {
   const authToken = localStorage.getItem('authToken');
   const userUuid = localStorage.getItem('userUuid');
   const url = window.location.href;
-  const uuid = url.split('/prestador/')[1];
+  const uuid = window.location.pathname.split('/prestador/')[1];
 
   const isMobile = useMediaQuery({ query: '(max-width: 768px)' });
 
-  const [dadosPrestador, setDadosPrestador] = useState(null);
-  const [disableButton, setDisableButton] = useState(true);
+  const [dadosPrestador, setDadosPrestador] = useState<any>(null);
+  const [requesting, setRequesting] = useState(false);
+  const [requestError, setRequestError] = useState('');
+  const requestKey = useRef<string | null>(null);
+  const inFlight = useRef(false);
   const [isModalVisible, setIsModalVisible] = useState(false); // Controla a visibilidade do modal
 
   useEffect(() => {
@@ -35,7 +39,6 @@ export default function Inicio() {
     fetch(`${baseUrl}/users/profile/${uuid}`, options)
       .then((response) => response.json())
       .then((response) => {
-        console.log(response);
         setDadosPrestador(response[0]);
       })
       .catch((err) => console.error(err));
@@ -45,38 +48,39 @@ export default function Inicio() {
     return null;
   }
 
-  function solicitarServico() {
-    setDisableButton(false);
-
-    const service = {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${authToken}`,
-      },
-    };
-
-    fetch(`${baseUrl}/services/${uuid}`, service)
-      .then((response) => response.json())
-      .then((response) => {
-        window.location.href = `/chat/${response.room}`;
-      })
-      .catch((err) => console.error(err));
+  async function solicitarServico() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setRequesting(true);
+    setRequestError('');
+    try {
+      requestKey.current ||= requestIntent(userUuid || '', uuid);
+      const room = await requestService(uuid, authToken, requestKey.current);
+      finishRequestIntent(userUuid || '', uuid);
+      requestKey.current = null;
+      window.location.href = `/chat/${room}`;
+    } catch (error) {
+      setRequestError((error as Error).message);
+    } finally {
+      inFlight.current = false;
+      setRequesting(false);
+    }
   }
 
   // Função para abrir o modal
   function handleSolicitarClick() {
+    if (inFlight.current) return;
     setIsModalVisible(true);
   }
 
   // Função para fechar o modal
   function handleCancel() {
-    setIsModalVisible(false);
+    if (!inFlight.current) setIsModalVisible(false);
   }
 
   // Função para seguir o fluxo ao clicar "Entendi"
   function handleOk() {
-    setIsModalVisible(false);
-    solicitarServico(); // Chama a função para solicitar o serviço
+    void solicitarServico();
   }
 
   return (
@@ -134,11 +138,7 @@ export default function Inicio() {
         )}
         {uuid !== userUuid && (
           <>
-            {disableButton ? (
-              <Solicitar onClick={handleSolicitarClick} />
-            ) : (
-              <></>
-            )}
+            <Solicitar onClick={handleSolicitarClick} disabled={requesting} />
           </>
         )}
       </div>
@@ -149,13 +149,22 @@ export default function Inicio() {
         visible={isModalVisible}
         onOk={handleOk}
         onCancel={handleCancel}
-        okText="Entendi"
+        confirmLoading={requesting}
+        cancelButtonProps={{ disabled: requesting }}
+        closable={!requesting}
+        maskClosable={!requesting}
+        okText={requestError ? 'Tentar novamente' : 'Entendi'}
         cancelText="Cancelar"
       >
+        {requestError && <Alert type="error" showIcon message={requestError} />}
         <p>
           A Nobis não é um marketplace, e a responsabilidade pelo serviço é
           inteiramente do prestador. Deseja continuar?
         </p>
+        {requestError && <Button type="link" disabled={requesting} onClick={() => {
+          requestKey.current = requestIntent(userUuid || '', uuid, true);
+          setRequestError('');
+        }}>Iniciar outra solicitação</Button>}
       </Modal>
 
       <Footer />

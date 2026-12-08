@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { useParams } from 'react-router-dom';
+import { Alert, Button } from 'antd';
 import Header from '../../../components/cliente/chat/header';
 import Aviso from '../../../components/cliente/chat/aviso';
 import Enviar from '../../../components/cliente/chat/enviarMsg';
 import Footer from '../../../components/cliente/footer';
-import { socket } from '../../../socket';
+import ChatAttachment from '../../../components/chat/attachment';
+import { useServiceChat } from '../../../hooks/useServiceChat';
+import { displayName, statusLabel } from '../../../chat/serviceChat';
 import baseUrl from '../../../components/assets/schemas/baseUrl';
-import { DownloadOutlined } from '@ant-design/icons';
-import { Button, Image } from 'antd';
-
 
 const Container = styled.div`
   display: flex;
@@ -41,15 +42,15 @@ const ChatContainer = styled.div`
   }
 `;
 
-const MessageContainer = styled.div<{ isSender: boolean }>`
+const MessageContainer = styled.div<{ $isSender: boolean }>`
   display: flex;
   flex-direction: column;
-  align-items: ${props => props.isSender ? 'flex-end' : 'flex-start'};
+  align-items: ${props => props.$isSender ? 'flex-end' : 'flex-start'};
   margin-bottom: 10px;
 `;
 
-const MessageBox = styled.div<{ isSender: boolean }>`
-  background-color: ${props => props.isSender ? '#F0EAFF' : '#f1f0f0'};
+const MessageBox = styled.div<{ $isSender: boolean }>`
+  background-color: ${props => props.$isSender ? '#F0EAFF' : '#f1f0f0'};
   padding: 10px;
   border-radius: 10px;
   max-width: 80%;
@@ -72,123 +73,39 @@ const EnviarContainer = styled.div`
 `;
 
 export default function Inicio() {
-  const authToken = localStorage.getItem('authToken');
-  const [msg, setMessages] = useState([]);
-  const [userData, setUserData] = useState(null);
-  const messagesEndRef = useRef<null | HTMLDivElement>(null);
+  const { uuid = '' } = useParams();
+  const chat = useServiceChat(uuid);
+  const [inputValue, setInputValue] = useState('');
+  useEffect(() => { setInputValue(''); }, [uuid]);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat.messages]);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [msg]);
-
-  const url = window.location.href;
-  const uuid = url.split('/chat/')[1];
-
-  function handleResponse(response) {
-    console.log('Response from server:', response);
-    setMessages(response);
-  }
-
-  useEffect(() => {
-    const options = {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${authToken}`
-      }
-    };
-
-    fetch(`${baseUrl}/services/room/${uuid}/status`, options)
-      .then(response => response.json())
-      .then(data => {
-        const userData = {
-          fullName: data.user[0]?.fullName,
-          avatar: data.user[0]?.avatar,
-          status: data.service.status,
-          nameClient: data.user[1]?.fullName
-        };
-        setUserData(userData);
-      })
-      .catch(err => console.error(err));
-
-    socket.emit('user:chat', {
-      userUuid: localStorage.getItem('userUuid'),
-      messageRoomUuid: uuid,
-    }, (response) => {
-      console.log(response);
-      handleResponse(response);
-    });
-
-    socket.on('connect_error', (err) => {
-      console.log(err.message);
-    });
-
-    socket.on('message', (response) => {
-      setMessages(prevMessages => [...prevMessages, response]);
-    });
-
-    scrollToBottom();
-
-    return () => {
-      socket.off('connect_error');
-      socket.off('message');
-    };
-  }, [authToken, uuid]);
-
-  const userUuid = localStorage.getItem('userUuid');
-
-  const UploadContainer = ({ message }: { message: any }) => {
-    const { filename } = message;
-    const regex = /^.*\.(jpg|jpeg|png|gif|bmp|tiff|tif|webp)$/i;
-    if (regex.test(filename)) {
-      return (
-        <Image
-          style={{ maxWidth: 300 }}
-          src={`${baseUrl}/uploads/${filename}`}
-        />
-      );
-    } else {
-      return (
-        <a href={`${baseUrl}/uploads/${filename}`} download>
-          <Button type="dashed" icon={<DownloadOutlined />}>
-            {filename}
-          </Button>
-        </a>
-      );
-    }
-  };
-
-  return (
-    <>
-      <Container className='containerChat'>
-        {userData && (
-          <FixedHeader
-            nome={userData.fullName}
-            foto={`${baseUrl}/uploads/${userData.avatar}`}
-            loggedUserName={userData.nameClient}
-          />
-        )}
-        <ChatContainer>
-          <Aviso />
-          {msg && msg.map((message, index) => (
-            <MessageContainer key={index} isSender={message.sender.uuid === userUuid}>
-              <MessageBox isSender={message.sender.uuid === userUuid}>
-                <SenderName>{message.sender.full_name}</SenderName>
-                <p>{message.filename ? <UploadContainer message={message} /> : (<></>)}</p>
-                <p>{message.content}</p>
-              </MessageBox>
-            </MessageContainer>
-          ))}
-          <div ref={messagesEndRef} />
-        </ChatContainer>
-        <EnviarContainer>
-          {userData && <Enviar status={userData.status} />}
-        </EnviarContainer>
-      </Container>
-      <FixedFooter />
-    </>
-  );
+  return <>
+    <Container className="containerChat">
+      {chat.room && <FixedHeader nome={displayName(chat.otherUser)}
+        foto={chat.otherUser?.avatar ? `${baseUrl}/uploads/${chat.otherUser.avatar}` : ''} loggedUserName={chat.ownName} />}
+      {chat.loading && <p role="status">Carregando conversa...</p>}
+      {chat.error && <Alert type="error" showIcon message={chat.error} action={<Button onClick={() => void chat.refresh()}>Atualizar</Button>} />}
+      {chat.socketError && <Alert type="warning" showIcon message={chat.socketError} />}
+      {chat.room && chat.status !== 'active' && <Alert type={chat.status === 'pending' ? 'info' : 'warning'} showIcon
+        message={statusLabel(chat.status)} style={{ margin: 8 }}
+        description={chat.status === 'pending' ? 'Você pode conversar com o prestador antes da aceitação do serviço.' : 'O histórico está disponível para consulta.'} />}
+      <ChatContainer>
+        <Aviso />
+        {chat.messages.map((item) => <MessageContainer key={item.id} $isSender={item.sender?.uuid === chat.userUuid}>
+          <MessageBox $isSender={item.sender?.uuid === chat.userUuid}>
+            <SenderName>{displayName(item.sender)}</SenderName>
+            {item.filename && <p><ChatAttachment message={item} status={chat.status} /></p>}
+            <p>{item.content}</p>
+          </MessageBox>
+        </MessageContainer>)}
+        <div ref={messagesEndRef} />
+      </ChatContainer>
+      <EnviarContainer>
+        {chat.room && <Enviar key={uuid} roomUuid={chat.room.uuid} status={chat.status} disabled={!chat.writable} inputValue={inputValue}
+          setInputValue={setInputValue} onPersisted={chat.onPersisted} />}
+      </EnviarContainer>
+    </Container>
+    <FixedFooter />
+  </>;
 }
