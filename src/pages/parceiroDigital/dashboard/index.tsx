@@ -121,7 +121,7 @@ const Dashboard: React.FC = () => {
             style={{ flex: 1, minWidth: 0, backgroundColor: '#0e0029' }}
           />
         </Header>
-        <Content style={{ padding: '0 48px' }}>
+        <Content className="partnerContent">
           <Breadcrumb style={{ margin: '16px 0' }}>
             <Breadcrumb.Item>{items.find((item) => (item.key === location.pathname) || item.children?.find(child => child.key === location.pathname)?.label)?.label}</Breadcrumb.Item>
           </Breadcrumb>

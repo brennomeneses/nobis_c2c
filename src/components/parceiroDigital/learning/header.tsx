@@ -16,7 +16,7 @@ const App: React.FC = () => {
 
   return (
     <>
-      <div className='header' style={{ margin: "-7%", marginBottom: "5%", backgroundColor: "#4C3778", padding: "2%" }}>
+      <div className='header' style={{ position: "sticky", top: 0, backgroundColor: "#4C3778", padding: "2%" }}>
         <img className='logo' src={logo} />
         <Input size="large" placeholder="Pesquisar" style={{ width: "50%" }} suffix={<SearchOutlined />} />
         <Button type="primary" onClick={showDrawer}>

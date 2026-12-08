@@ -449,7 +449,7 @@ const RegistrationForm = () => {
           value={moment(birthdate, 'YYYY-MM-DD').format('DD/MM/YYYY')}
           onChange={handleDateChange}
         >
-          {(inputProps: any) => <Input {...inputProps} style={{ width: 400 }} />}
+          {(inputProps: any) => <Input {...inputProps} style={{ width: '100%', maxWidth: 400 }} />}
         </InputMask>
       </Form.Item>
 
@@ -647,7 +647,7 @@ const RegistrationForm = () => {
           {/* badges -> false por padrão, true se o checkbox for marcado */}
           <Form.Item name="badges" valuePropName="checked" label={
             <div style={{ display: "flex", alignItems: "center" }}>
-              <p style={{ flexShrink: 0 }}>Desejo me identificar na plataforma como:</p>
+              <p>Desejo me identificar na plataforma como:</p>
               <Popover content="Inserção em determinados0 grupos na plataforma. Eles ajudam a destacar suas características, mas não servem como critério de exclusão na hora da contratação de serviços... fique tranquilo!"><div className="hoverQtn" style={{ flexShrink: 0, width: "8%", marginLeft: "5%" }}>?</div></Popover>
             </div>
           }>
@@ -662,7 +662,7 @@ const RegistrationForm = () => {
           <Form.Item name="badge" label="">
             <Checkbox value={true}>
               <div style={{ display: "flex", alignItems: "center" }}>
-                <p style={{ flexShrink: 0 }}>Estou atualmente desempregado/trabalhando informalmente e gostaria de entrar para o banco de talentos da Nobis.</p><Popover content={<p>Ao optar por fazer parte do nosso Banco de Talentos, você permitirá que empresas parceiras ofereçam vagas exclusivas para você. <br />
+                <p>Estou atualmente desempregado/trabalhando informalmente e gostaria de entrar para o banco de talentos da Nobis.</p><Popover content={<p>Ao optar por fazer parte do nosso Banco de Talentos, você permitirá que empresas parceiras ofereçam vagas exclusivas para você. <br />
                   Você também receberá notificações sobre oportunidades de trabalho na sua área disponíveis!</p>}><div className='hoverQtn'>?</div></Popover>
               </div>
             </Checkbox>
@@ -670,7 +670,7 @@ const RegistrationForm = () => {
           <Form.Item name="remoteWork" label="">
             <Checkbox value={true}>
               <div style={{ display: "flex", alignItems: "center" }}>
-                <p style={{ flexShrink: 0 }}>Presto serviços de forma remota.</p>
+                <p>Presto serviços de forma remota.</p>
               </div>
             </Checkbox>
           </Form.Item>

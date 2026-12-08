@@ -144,7 +144,7 @@ export default function Inicio() {
       </div>
 
       {/* Modal Ant Design */}
-      <Modal
+      <Modal centered
         title="Atenção"
         visible={isModalVisible}
         onOk={handleOk}

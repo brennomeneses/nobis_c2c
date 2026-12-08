@@ -92,13 +92,13 @@ const Dashboard: React.FC = () => {
             style={{ flex: 1, minWidth: 0, backgroundColor: '#0e0029' }}
           />
         </Header>
-        <Content style={{ padding: '0 48px' }}>
+        <Content className="partnerContent learningContent">
           <Breadcrumb style={{ margin: '16px 0' }}>
             <Breadcrumb.Item>{items.find((item) => (item.key === location.pathname) || item.children?.find(child => child.key === location.pathname)?.label)?.label}</Breadcrumb.Item>
           </Breadcrumb>
           <Outlet />
         </Content>
-        <Footer style={{ backgroundColor: 'white', padding: "2% 0.5% 3.5% 0.5%", bottom: "0", position: "fixed", height: "50px", width: "100vw", boxShadow: "0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19)" }}>
+        <Footer className="footer">
           <div className='icons'>
             <Popover content={"Página Inicial"}><Link to='/inicio'><img src={home} /></Link></Popover>
             <Popover content={"Projetos"}><Link to='/learning'><img src={broadcast} /></Link></Popover>

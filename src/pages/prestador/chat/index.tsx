@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import styled from 'styled-components';
 import { useParams } from 'react-router-dom';
 import { Alert, Button } from 'antd';
 import Header from '../../../components/prestador/chat/header';
@@ -12,69 +11,6 @@ import { displayName, statusLabel } from '../../../chat/serviceChat';
 import baseUrl from '../../../components/assets/schemas/baseUrl';
 import Finalizar from '../../../components/prestador/chat/finalizar';
 import Sugestoes from '../../../components/prestador/chat/sugestoes';
-
-const Container = styled.div`
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-`;
-
-const FixedHeader = styled(Header)`
-  flex-shrink: 0;
-`;
-
-const FixedFooter = styled(Footer)`
-  flex-shrink: 0;
-`;
-
-const ChatContainer = styled.div`
-  width: 80%;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-  overflow-y: auto;
-  padding: 10px;
-  &::-webkit-scrollbar {
-    display: none;
-  }
-`;
-
-const MessageContainer = styled.div<{ $isSender: boolean }>`
-  display: flex;
-  flex-direction: column;
-  align-items: ${props => props.$isSender ? 'flex-end' : 'flex-start'};
-  margin-bottom: 10px;
-`;
-
-const MessageBox = styled.div<{ $isSender: boolean }>`
-  background-color: ${props => props.$isSender ? '#F0EAFF' : '#f1f0f0'};
-  padding: 10px;
-  border-radius: 10px;
-  max-width: 60%;
-  @media (max-width: 768px) { max-width: 90%; }
-  word-wrap: break-word;
-`;
-
-const SenderName = styled.b`
-  margin-bottom: 5px;
-`;
-
-const EnviarContainer = styled.div`
-  width: 100%;
-  box-sizing: border-box;
-  flex-shrink: 0;
-  background-color: #fff;
-  padding: 0 0 50px 0;
-  margin: 0 auto;
-  margin-bottom: 30px;
-  border-top: 1px solid #ddd;
-
-  @media (max-width: 768px) {
-    padding: 0 0 30px 0; // Diminui o padding em telas menores
-    margin-bottom: 20px;  // Ajusta a margem inferior
-  }
-`;
 
 export default function Inicio() {
   const { uuid = '' } = useParams();
@@ -91,8 +27,8 @@ export default function Inicio() {
   };
 
   return <>
-    <Container className="containerChat">
-      {chat.room && <FixedHeader onClick={fecharChat} nome={displayName(chat.otherUser)}
+    <div className="containerChat">
+      {chat.room && <Header onClick={fecharChat} nome={displayName(chat.otherUser)}
         foto={chat.otherUser?.avatar ? `${baseUrl}/uploads/${chat.otherUser.avatar}` : ''}
         status={chat.canManage ? chat.status || '' : ''} uuid={chat.otherUser?.uuid || ''} loggedUserName={chat.ownName} />}
       {chat.loading && <p role="status">Carregando conversa...</p>}
@@ -100,33 +36,33 @@ export default function Inicio() {
       {chat.socketError && <Alert type="warning" showIcon message={chat.socketError} />}
       {chat.actionError && <Alert type="error" showIcon message={chat.actionError} />}
       {chat.room && chat.status !== 'active' && <Alert type={chat.status === 'pending' ? 'info' : 'warning'} showIcon
-        message={statusLabel(chat.status)} style={{ margin: 8 }}
+        message={statusLabel(chat.status)} className="chatStatus"
         description={chat.status === 'pending' ? 'Você pode conversar com o cliente antes de aceitar ou recusar o serviço.' : 'O histórico está disponível para consulta.'} />}
-      {chat.status === 'pending' && chat.canManage && <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12, padding: 8 }}>
+      {chat.status === 'pending' && chat.canManage && <div className="chatActions">
         <button className="btnConfirmar" disabled={chat.changingStatus} onClick={() => void chat.changeStatus('active')}>
           {chat.changingStatus ? 'Aguarde...' : 'Aceitar serviço'}
         </button>
         <button className="btnCancelar" disabled={chat.changingStatus} onClick={() => void chat.changeStatus('cancelled')}>Recusar serviço</button>
       </div>}
       {!finalizarVisible ? <>
-        <ChatContainer>
+        <div className="chatHistory">
           <Aviso />
-          {chat.messages.map((item) => <MessageContainer key={item.id} $isSender={item.sender?.uuid === chat.userUuid}>
-            <MessageBox $isSender={item.sender?.uuid === chat.userUuid}>
-              <SenderName>{displayName(item.sender)}</SenderName>
+          {chat.messages.map((item) => <div key={item.id} className={item.sender?.uuid === chat.userUuid ? 'chatMessage chatMessageOwn' : 'chatMessage'}>
+            <div className="chatBubble">
+              <b className="chatSender">{displayName(item.sender)}</b>
               {item.filename && <p><ChatAttachment message={item} status={chat.status} /></p>}
               <p>{item.content}</p>
-            </MessageBox>
-          </MessageContainer>)}
+            </div>
+          </div>)}
           <div ref={messagesEndRef} />
-        </ChatContainer>
+        </div>
         {chat.writable && <Sugestoes onSuggestionClick={setInputValue} />}
-        <EnviarContainer>
+        <div className="chatComposer">
           {chat.room && <Enviar key={uuid} roomUuid={chat.room.uuid} status={chat.status} disabled={!chat.writable} inputValue={inputValue}
             setInputValue={setInputValue} onPersisted={chat.onPersisted} />}
-        </EnviarContainer>
+        </div>
       </> : <Finalizar cancelar={() => setFinalizarVisible(false)} confirmar={preencherInfo} />}
-    </Container>
-    <FixedFooter />
+    </div>
+    <Footer />
   </>;
 }

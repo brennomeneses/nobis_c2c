@@ -3,15 +3,9 @@ import { SendOutlined, UploadOutlined, ExclamationCircleOutlined } from '@ant-de
 import { Input, Button, Form, message, Upload, Modal } from 'antd';
 import type { UploadFile, UploadProps, FormProps } from 'antd';
 import { socket } from '../../../socket';
-import styled from 'styled-components';
 import baseUrl from '../../assets/schemas/baseUrl';
 import { canSend, ChatMessage, sendConfirmedMessage } from '../../../chat/serviceChat';
 
-const ResponsiveInput = styled(Input)`
-  width: 25vw;
-  max-width: 100%;
-  @media (max-width: 768px) { width: 50vw; }
-`;
 type FieldType = { msg?: string };
 interface EnviarProps {
   status: string | null;
@@ -113,7 +107,7 @@ const App: React.FC<EnviarProps> = ({ status, roomUuid, disabled, inputValue, se
     onRemove() { setUserFile(null); setFileList([]); setLoading(false); },
   };
 
-  if (!canSend(status)) return <div style={{ padding: 12 }}><p role="status">
+  if (!canSend(status)) return <div className="chatReadOnly"><p role="status">
     {status === 'completed' ? 'Este serviço foi concluído. A conversa está disponível apenas para leitura.'
       : status === 'cancelled' ? 'Esta solicitação foi recusada ou cancelada. A conversa está disponível apenas para leitura.'
       : 'Esta conversa está disponível apenas para leitura.'}
@@ -121,14 +115,14 @@ const App: React.FC<EnviarProps> = ({ status, roomUuid, disabled, inputValue, se
 
   return <div style={{ width: '100%' }}>
     <Form form={form} name="basic" onFinish={onFinish}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, padding: '2%', alignItems: 'flex-start' }}>
-        <Form.Item<FieldType> name="msg" rules={[{ validator: (_, value) => {
+      <div className="chatFields">
+        <Form.Item<FieldType> className="chatTextField" name="msg" rules={[{ validator: (_, value) => {
           const text = typeof value === 'string' ? value : '';
           if (Array.from(text).length > 255) return Promise.reject(new Error('Use no máximo 255 caracteres.'));
           if (!text.trim() && !userFile) return Promise.reject(new Error('Escreva uma mensagem ou selecione um arquivo.'));
           return Promise.resolve();
         } }]}>
-          <ResponsiveInput aria-label="Mensagem" autoComplete="off" className="chatInput" placeholder="Escreva uma mensagem..."
+          <Input aria-label="Mensagem" autoComplete="off" className="chatInput" placeholder="Escreva uma mensagem..."
             value={inputValue} disabled={!!disabled || sending} maxLength={510} onChange={(event) => setInputValue(event.target.value)} />
         </Form.Item>
         {status === 'active' && <Form.Item><Upload {...props}>
@@ -136,13 +130,13 @@ const App: React.FC<EnviarProps> = ({ status, roomUuid, disabled, inputValue, se
           <Button className="btnCel" aria-label="Selecionar arquivo" disabled={props.disabled}><UploadOutlined /></Button>
         </Upload></Form.Item>}
         <Form.Item>
-          <Button type="primary" loading={sending} disabled={!!disabled || loading || sending} htmlType="submit" className="btnPC" style={{ backgroundColor: '#4C3779' }}>Enviar</Button>
-          <Button type="primary" aria-label="Enviar mensagem" loading={sending} disabled={!!disabled || loading || sending} htmlType="submit" className="btnCel" style={{ backgroundColor: '#4C3779' }}><SendOutlined /></Button>
+          <Button type="primary" loading={sending} disabled={!!disabled || loading || sending} htmlType="submit" className="btnPC">Enviar</Button>
+          <Button type="primary" aria-label="Enviar mensagem" loading={sending} disabled={!!disabled || loading || sending} htmlType="submit" className="btnCel"><SendOutlined /></Button>
         </Form.Item>
       </div>
     </Form>
-    {status === 'pending' && <p style={{ textAlign: 'center', fontSize: 12 }}>Anexos disponíveis após a aceitação.</p>}
-    <Modal title={<span><ExclamationCircleOutlined style={{ color: 'orange', marginRight: 8 }} />Atenção</span>}
+    {status === 'pending' && <p className="chatHint">Anexos disponíveis após a aceitação.</p>}
+    <Modal centered title={<span><ExclamationCircleOutlined style={{ color: 'orange', marginRight: 8 }} />Atenção</span>}
       open={isModalVisible} onOk={() => { if (messageToSend) void send(messageToSend); }}
       onCancel={() => { if (!sending) { setMessageToSend(null); setIsModalVisible(false); } }}
       confirmLoading={sending} cancelButtonProps={{ disabled: sending }}

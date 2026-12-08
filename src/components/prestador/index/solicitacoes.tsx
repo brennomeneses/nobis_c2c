@@ -55,7 +55,7 @@ const App: React.FC<{ foto: string, nome: string, nota: number, serviceUUID: str
         </center>
       </Card>
 
-      <Modal open={isModalOpen} onOk={handleOk} onCancel={handleCancel} footer={false}>
+      <Modal centered open={isModalOpen} onOk={handleOk} onCancel={handleCancel} footer={false}>
         <center>
           <div className="solicitacoes">
             <img src={foto} className='fotoSolicitacao' alt="Prestador" />

@@ -7,8 +7,7 @@ export default function Inicio() {
   return (
     <>
       <Header />
-      <br />
-      <div className="container">
+      <div className="container cadastroContent">
         <Cadastro />
       </div>
     </>

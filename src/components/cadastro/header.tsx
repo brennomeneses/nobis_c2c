@@ -8,14 +8,14 @@ const App: React.FC = () => {
 
   return (
   <>
-      <div className='header' style={{ marginTop: "-1%", marginLeft: "2%", marginBottom: "2%", justifyContent: "space-around" }}>
+      <div className='header cadastroHeader'>
         <img className='logo' src={logo} />
         {pdCode ? (
           <>
             <div style={{ display: "flex", alignItems: "center", flexDirection: "column" }}>
               <h2 className='tituloCadastro'>Cadastro de Prestador</h2>
-              <p style={{ marginTop: "-5%" }}>Código do Projeto: {pdCode} </p>
-              <p style={{ marginTop: "-3%", fontSize: '18px' }}>Já possui conta? <Link to={`/login/${pdCode}`}>Faça Login</Link></p>
+              <p>Código do Projeto: {pdCode} </p>
+              <p style={{ fontSize: '1rem' }}>Já possui conta? <Link to={`/login/${pdCode}`}>Faça Login</Link></p>
             </div>
             </>
             ) : (

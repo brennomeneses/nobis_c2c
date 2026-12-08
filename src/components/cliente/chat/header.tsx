@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Divider, Modal, Form, Input, Button, Tooltip } from 'antd';
+import { Modal, Form, Input, Button, Tooltip } from 'antd';
 import { WarningOutlined } from '@ant-design/icons';
 
 interface Props {
@@ -50,10 +50,10 @@ const ChatHeader: React.FC<Props> = ({ nome, foto, loggedUserName }) => {
           </Button> 
         </Tooltip>
       </div>
-      <Divider />
 
       {/* Modal de Report */}
       <Modal
+        centered
         title="Reportar Usuário"
         visible={isModalVisible}
         onCancel={handleCancel}

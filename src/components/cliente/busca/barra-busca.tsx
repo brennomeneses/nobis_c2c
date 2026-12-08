@@ -33,7 +33,7 @@ const App = ({ onSearchSubmit }) => {
 
   return (
     <Form onFinish={handleFormSubmit}>
-      <Row gutter={8} align="middle">
+      <Row className="serviceSearchRow" align="middle">
         <Col flex="auto">
           <Form.Item
             name="text"

@@ -40,7 +40,7 @@ export default function Classes() {
         isClient === '1' ? (isMobile ? <HeaderCMobile /> : <ClienteH />) : (isMobile ? <HeaderPMobile /> : <PrestadorH />)
       )}
       <br/><br/><br/>
-      <div className='container' style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
+      <div className='container faqContent'>
         <Title level={1}>Perguntas Frequentes</Title>
         <Divider />
 

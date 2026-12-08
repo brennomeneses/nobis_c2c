@@ -49,7 +49,7 @@ const Sugestoes: React.FC<SugestoesProps> = ({ onSuggestionClick }) => {
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUpOrLeave}
       onMouseLeave={handleMouseUpOrLeave}
-      style={{ overflowX: 'auto', overflowY: "hidden", whiteSpace: 'nowrap', padding: '10px', backgroundColor: '#f0f2f5', borderRadius: '8px', cursor: 'grab' }}
+      className="chatSuggestions"
     >
       <Space>
         {sugestoes.map((sugestao, index) => (
@@ -58,30 +58,11 @@ const Sugestoes: React.FC<SugestoesProps> = ({ onSuggestionClick }) => {
             type="default"
             onClick={() => onSuggestionClick(sugestao)}
             className='botaoSugestao'
-            style={{ 
-              borderRadius: '16px', 
-              backgroundColor: '#fff', 
-              border: '1px solid #d9d9d9', 
-              color: '#595959', 
-              fontSize: '14px', 
-              padding: '0 12px',
-              marginRight: '8px',
-              marginBottom: '135px'
-            }}
           >
             {sugestao}
           </Button>
         ))}
       </Space>
-      <style>{`
-        div::-webkit-scrollbar {
-          display: none;
-        }
-        div {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-      `}</style>
     </div>
   );
 };

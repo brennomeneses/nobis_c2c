@@ -1,5 +1,5 @@
 import React from 'react';
-import { Divider, Tag } from 'antd';
+import { Tag } from 'antd';
 import { Link } from 'react-router-dom';
 import { statusLabel } from '../../../chat/serviceChat';
 
@@ -19,7 +19,7 @@ const App: React.FC<AppProps> = ({ nome, foto, msg, uuid, date, status }) => (
         <Tag color={status === 'pending' ? 'purple' : undefined}>{statusLabel(status)}</Tag>
         <p className="statusText">{date ? `Última mensagem enviada: ${date}` : 'Conversa iniciada'}</p>
       </div>
-    </div><Divider />
+    </div>
   </Link>
 );
 export default App;

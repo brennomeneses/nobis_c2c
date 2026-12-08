@@ -21,13 +21,13 @@ export default function Inicio() {
   ];
   return <>
     {isMobile ? <HeaderMobile /> : <Header />}
-    <div className="container">
+    <div className="container chatList">
       {error && <Alert type="error" showIcon message={error} />}
       {groups.map((group) => {
         const conversations = rooms.filter((room) => otherParticipant(room, userUuid) &&
           (group.statuses.length ? group.statuses.includes(room.service?.status || '') : !['pending', 'active', 'completed'].includes(room.service?.status || '')));
         if (!conversations.length && group.statuses.length === 0) return null;
-        return <section key={group.title} style={{ marginBottom: 40 }}>
+        return <section key={group.title}>
           <h2>{group.title}</h2><Divider />
           {conversations.map((room) => {
             const other = otherParticipant(room, userUuid)!;

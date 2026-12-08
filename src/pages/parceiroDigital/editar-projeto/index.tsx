@@ -110,7 +110,7 @@ const EditarProjeto = () => {
 
 
   return (
-    <div style={{ padding: '16px 48px', backgroundColor: '#fafafa' }}>
+    <div className="partnerPanel">
       <h1>Editar Projeto</h1>
       {data ? (
         <Form layout="vertical" form={form} onFinish={onFinish}>

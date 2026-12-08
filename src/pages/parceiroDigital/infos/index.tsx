@@ -161,7 +161,7 @@ const Infos = () => {
 
   return (
     <>
-      <div style={{ padding: '16px 48px', backgroundColor: '#fafafa' }}>
+      <div className="partnerPanel">
         <Select
           placeholder="Selecione um projeto"
           style={{ width: '100%' }}
@@ -439,9 +439,9 @@ const Infos = () => {
             />
           </div>
 
-          <div>
+          <div className="partnerMap">
             <h1>Mapa com os prestadores</h1>
-            <MapContainer style={{ height: "60vh", width: window.innerWidth >= 600 ? "100em" : "20em" }} center={[-25.4269, -49.2652]} zoom={13}>
+            <MapContainer style={{ height: "60vh", width: "100%" }} center={[-25.4269, -49.2652]} zoom={13}>
               <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

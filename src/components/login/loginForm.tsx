@@ -124,14 +124,11 @@ const RegistrationForm = ({onLoginSuccess}) => {
   }
 
   return (
-    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+    <div className="loginForm">
       {contextHolder}
       {contextHolderMessage}
-      <div style={{ marginBottom: '5%' }}>
-        <br /><br /><br /><br /><br /><br /><br />
-        <img src={logo} style={{ height: '200px' }} />
-      </div>
-      <p style={{ textAlign: "left", color: "white", fontWeight: "500" }}>Login</p>
+      <img src={logo} className="loginLogo" />
+      <p className="loginTitle">Login</p>
       <Form
         onFinish={login}
         layout="vertical"
@@ -145,7 +142,6 @@ const RegistrationForm = ({onLoginSuccess}) => {
         >
           <Input
             placeholder="Insira seu e-mail"
-            style={{ width: '300px'}}
             id="email"
             
             />
@@ -159,7 +155,6 @@ const RegistrationForm = ({onLoginSuccess}) => {
         >
           <Input.Password
             placeholder="Insira sua senha"
-            style={{ width: '300px'}}
             id="pwd"
             
           />
@@ -169,18 +164,16 @@ const RegistrationForm = ({onLoginSuccess}) => {
             type="primary"
             htmlType='submit'
             block
-            style={{ backgroundColor: '#FFAB00', borderColor: '#FFAB00', width: '300px' }}
+            className="loginSubmit"
           >
             Continuar
           </Button>
         </Form.Item>
       </Form>
-      <br />
       <a href="#" onClick={() => forgotPassowrd()} className="text" style={{ textDecoration: "underline" }}>Esqueci minha senha</a>
       <Divider style={{ backgroundColor: '#624B7B' }} />
       <p className="text">Ainda não possui conta? <Link to={'/cadastro'} style={{ color: "white", textDecoration: "underline" }}>Cadastre-se aqui</Link></p>
-      <br />
-      <p style={{ width: '300px', textAlign: 'center', color: "#624B7B" }}>Ao continuar, você concorda em receber chamadas e mensagens SMS ou pelo WhatsApp, inclusive automáticas, da Nobis e de suas afiliadas, no número cadastrado.</p>
+      <p className="loginTerms">Ao continuar, você concorda em receber chamadas e mensagens SMS ou pelo WhatsApp, inclusive automáticas, da Nobis e de suas afiliadas, no número cadastrado.</p>
     </div>
   );
 };

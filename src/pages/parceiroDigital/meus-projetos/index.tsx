@@ -87,7 +87,7 @@ const MeusProjetos = () => {
   }]
 
   return (
-    <div style={{ padding: '16px 48px', backgroundColor: '#fafafa' }}>
+    <div className="partnerPanel">
       {contextHolder}
       <h1>Meus Projetos</h1>
 
